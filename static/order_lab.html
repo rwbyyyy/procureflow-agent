@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ProcureFlow · 订单核对实验</title>
+<style>
+*{box-sizing:border-box}body{background:#eef3f5;color:#173443;margin:4vw auto;width:92%;max-width:1300px;font:16px/1.65 "Microsoft YaHei",sans-serif}main{display:grid;grid-template-columns:4fr 5fr;gap:20px}section{background:white;padding:20px;border-radius:12px;min-width:0}button{background:#126057;color:white;border:0;padding:10px 14px;border-radius:7px;margin:4px;cursor:pointer;font:inherit}button:disabled{opacity:.4}pre{font:14px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}#source{background:#132b39;color:#e2eff6;padding:14px;border-radius:8px;max-height:60vh;overflow:auto}h2{margin:0;font-size:20px}#status{font-weight:bold;color:#126057}summary{cursor:pointer}@media(max-width:850px){main{grid-template-columns:1fr}}
+</style>
+<a href="/">← 返回采购工作台</a><h1>ProcureFlow · 订单核对实验</h1>
+<p>PO-1042　｜　A 工厂　｜　100 件　｜　报价 50 元／件　｜　偏差超过 2% 需审批</p>
+<main><section><h2>第一轮 · 核对后直接批准</h2>
+<p>第二轮重新发起，先模拟改价，再批准旧版本。观察系统如何处理旧审批。</p>
+<label>演示口令 <input id="password" type="password" placeholder="默认 demo-2026" autocomplete="off"></label><br><button id="start">lin 发起核对</button><button id="change" disabled>模拟订单改价 +1 元</button><button id="approve" disabled>chen 批准快照</button><button id="retry" disabled>重发同一审批</button>
+<p id="status" role="status">点击「lin 发起核对」开始。示例改价会保存在本地，操作时会切换演示身份。</p>
+<pre id="history"></pre><details><summary>查看完整接口响应</summary><pre id="raw"></pre></details></section>
+<section><h2>对应源码</h2><p id="description"></p><button id="rules">偏差计算</button><button id="create">保存快照</button><button id="review">审批复核</button><button id="routes">接口与权限</button><pre id="source"></pre></section></main>
+<script src="/static/order_lab.js"></script></html>

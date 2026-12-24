@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent import AgentEngine
 from domain import Database, Decision
+from reconciliation import Reconciliation
 
 ROOT = Path(__file__).resolve().parent
 ACCOUNTS = {
@@ -44,9 +45,19 @@ class RunRequest(BaseModel):
     mode: Literal["live", "offline"] = "offline"
 
 
+class ReconciliationRequest(BaseModel):
+    order_number: str = Field(min_length=1, max_length=80)
+
+
+class ReconciliationDecision(BaseModel):
+    action: Literal["approve", "reject", "requote"]
+    comment: str = Field(min_length=3, max_length=500)
+
+
 def create_app(data_dir: Path | None = None) -> FastAPI:
     data_dir = data_dir or Path(os.getenv("AGENT_DATA_DIR", ROOT / "data"))
     store = Database(data_dir / "business.sqlite")
+    reconciliation = Reconciliation(store)
     engine = AgentEngine(store, data_dir / "checkpoints.sqlite")
     secret_path = data_dir / ".session-secret"
     if not secret_path.exists():
@@ -365,6 +376,64 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return FileResponse(
             path, filename="procureflow-lab-trajectories.jsonl", media_type="application/x-ndjson"
         )
+
+    @api.post("/api/reconciliations", status_code=201)
+    def reconcile(body: ReconciliationRequest, user: dict = Depends(current_user)):
+        if user["role"] != "employee":
+            raise HTTPException(403, "仅申请人可发起核对")
+        try:
+            return reconciliation.start(user["tenant"], user["id"], body.order_number.strip())
+        except KeyError:
+            raise HTTPException(404, "本组织内未找到已导入的订单") from None
+
+    @api.get("/api/reconciliations/{run_id}")
+    def get_reconciliation(run_id: str, user: dict = Depends(current_user)):
+        try:
+            with store.connect() as db:
+                item = reconciliation.read(db, user["tenant"], run_id)
+            if user["role"] == "employee" and item["owner"] != user["id"]:
+                raise KeyError(run_id)
+            return item
+        except KeyError:
+            raise HTTPException(404, "核对任务不存在") from None
+
+    @api.post("/api/reconciliations/{run_id}/decision")
+    def decide_reconciliation(run_id: str, body: ReconciliationDecision, user: dict = Depends(current_user)):
+        if user["role"] != "approver":
+            raise HTTPException(403, "仅采购审批人可提交决定")
+        try:
+            return reconciliation.decide(user["tenant"], run_id, user["id"], body.action, body.comment)
+        except KeyError:
+            raise HTTPException(404, "核对任务不存在") from None
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    @api.get("/practice", include_in_schema=False)
+    def practice_page():
+        return FileResponse(ROOT / "static" / "order_lab.html")
+
+    @api.get("/practice/code/{section}")
+    def practice_code(section: Literal["rules", "create", "review", "routes"]):
+        import inspect
+
+        targets = {"rules": [Reconciliation.evaluate], "create": [Reconciliation.start],
+                   "review": [Reconciliation.decide],
+                   "routes": [reconcile, get_reconciliation, decide_reconciliation]}
+        return [{"file": Path(inspect.getfile(fn)).name, "line": inspect.getsourcelines(fn)[1],
+                 "source": inspect.getsource(fn)} for fn in targets[section]]
+
+    @api.post("/practice/change/{run_id}")
+    def change_demo_order(run_id: str, user: dict = Depends(current_user)):
+        if user["role"] != "employee" or user["tenant"] != "atlas":
+            raise HTTPException(403, "仅 Atlas 申请人可模拟改价")
+        try:
+            return reconciliation.change_demo_price(user["id"], run_id)
+        except KeyError:
+            raise HTTPException(404, "未找到本人的示例核对任务") from None
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
 
     return api
 

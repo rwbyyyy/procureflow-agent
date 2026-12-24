@@ -17,6 +17,7 @@ def main() -> None:
         "启动演示.cmd",
         "演示讲稿.md",
         "app.py",
+        "reconciliation.py",
         "agent.py",
         "domain.py",
         "lab_environment.py",
